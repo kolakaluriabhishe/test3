@@ -104,6 +104,7 @@ export default async function Navbar() {
       </div>
     </header>
     <HospitalChatbot
+      key={`${userProfile?.role || 'guest'}-${claims?.sub || 'anon'}`}
       role={(userProfile?.role as 'doctor' | 'user' | undefined) ?? null}
       fullName={userProfile?.full_name ?? null}
       isAuthenticated={Boolean(claims?.sub)}

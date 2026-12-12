@@ -51,24 +51,14 @@ export default function HospitalChatbot({
 
   const [messages, setMessages] = useState<MessageItem[]>([
     {
-      id: 'welcome',
+      id: `welcome-${role || 'guest'}`,
       role: 'assistant',
       content: initialGreeting,
     },
   ])
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
-
-  // Reset welcome message if auth role switches (e.g. sign in / sign out)
-  useEffect(() => {
-    setMessages([
-      {
-        id: `welcome-${role || 'guest'}`,
-        role: 'assistant',
-        content: initialGreeting,
-      },
-    ])
-  }, [role, fullName, initialGreeting])
+  const msgCounterRef = useRef(0)
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -81,8 +71,9 @@ export default function HospitalChatbot({
     if (!content || loading) return
 
     setErrorMsg(null)
+    msgCounterRef.current += 1
     const userMsg: MessageItem = {
-      id: `${Date.now()}-u`,
+      id: `msg-${msgCounterRef.current}-u`,
       role: 'user',
       content,
     }
@@ -98,7 +89,7 @@ export default function HospitalChatbot({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: updatedHistory
-            .filter((m) => m.id !== 'welcome' && !m.id.startsWith('welcome-'))
+            .filter((m) => !m.id.startsWith('welcome-'))
             .map((m) => ({ role: m.role, content: m.content })),
         }),
       })
@@ -108,10 +99,11 @@ export default function HospitalChatbot({
         throw new Error(data?.error || 'Failed to get AI response')
       }
 
+      msgCounterRef.current += 1
       setMessages((prev) => [
         ...prev,
         {
-          id: `${Date.now()}-a`,
+          id: `msg-${msgCounterRef.current}-a`,
           role: 'assistant',
           content: data.reply,
         },
