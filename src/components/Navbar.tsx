@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { Activity, User, Stethoscope, LogOut } from 'lucide-react'
+import { Activity, User, Stethoscope, LogOut, FolderLock } from 'lucide-react'
 import NotificationBell from './NotificationBell'
 import HospitalChatbot from './HospitalChatbot'
 
@@ -50,6 +50,15 @@ export default async function Navbar() {
             <NotificationBell userId={claims?.sub ?? null} />
             {claims ? (
               <div className="flex items-center space-x-3">
+                <Link
+                  href="/files"
+                  className="hidden sm:flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-2 rounded-lg text-sm font-medium transition"
+                  title="Your Private File Vault"
+                >
+                  <FolderLock className="h-4 w-4 text-indigo-600" />
+                  <span>My Files</span>
+                </Link>
+
                 <Link
                   href="/dashboard"
                   className="flex items-center space-x-2 bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-2 rounded-lg text-sm font-medium transition"

@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import DoctorDashboard from './DoctorDashboard'
 import PatientDashboard from './PatientDashboard'
-import { Stethoscope, User, Calendar } from 'lucide-react'
+import { Stethoscope, User, Calendar, FolderLock } from 'lucide-react'
 
 export default async function DashboardPage({
   searchParams,
@@ -75,7 +75,14 @@ export default async function DashboardPage({
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/files"
+            className="bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold px-4 py-2 rounded-xl text-sm transition flex items-center space-x-2"
+          >
+            <FolderLock className="h-4 w-4 text-emerald-300" />
+            <span>My Private Files</span>
+          </Link>
           <Link
             href="/"
             className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold px-4 py-2 rounded-xl text-sm transition"

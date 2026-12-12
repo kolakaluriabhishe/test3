@@ -1,10 +1,10 @@
 'use client'
 
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { updateAppointmentStatus, toggleRoomUnlock, createAnnouncement } from './actions'
+import DoctorAnalytics, { type AnalyticsAppointment } from './DoctorAnalytics'
 import {
-  Stethoscope,
   Video,
   User,
   Calendar,
@@ -13,32 +13,43 @@ import {
   Clock,
   Unlock,
   Lock,
-  Plus,
   Bell,
-  Check,
-  Building2,
-  FileText,
   PhoneCall,
   Loader2,
-  MessageSquare
+  MessageSquare,
+  BarChart3
 } from 'lucide-react'
+
+interface DoctorProfile {
+  id: string
+  full_name: string
+  role: string
+  specialization?: string | null
+  department?: string | null
+}
 
 export default function DoctorDashboard({
   profile,
   currentTab,
 }: {
-  profile: any
+  profile: DoctorProfile
   currentTab: string
 }) {
-  const [activeTab, setActiveTab] = useState<'appointments' | 'cms'>(
-    currentTab === 'cms' ? 'cms' : 'appointments'
+  const [activeTab, setActiveTab] = useState<'analytics' | 'appointments' | 'cms'>(
+    currentTab === 'cms'
+      ? 'cms'
+      : currentTab === 'appointments'
+      ? 'appointments'
+      : 'analytics'
   )
 
-  const [appointments, setAppointments] = useState<any[]>([])
+  const [appointments, setAppointments] = useState<AnalyticsAppointment[]>([])
+  const [messageCount, setMessageCount] = useState<number>(0)
+  const [statusFilter, setStatusFilter] = useState<string>('all')
   const [loadingAppts, setLoadingAppts] = useState(true)
 
   // Selected appointment for Doctor Notes / Prescription Modal
-  const [selectedAppt, setSelectedAppt] = useState<any | null>(null)
+  const [selectedAppt, setSelectedAppt] = useState<AnalyticsAppointment | null>(null)
   const [notes, setNotes] = useState('')
   const [prescription, setPrescription] = useState('')
   const [actionStatus, setActionStatus] = useState<'accepted' | 'rejected' | 'completed'>('accepted')
@@ -49,7 +60,7 @@ export default function DoctorDashboard({
   const [cmsCategory, setCmsCategory] = useState<'announcement' | 'service' | 'facility' | 'contact_emergency'>('announcement')
 
   // AI Voice Call (Twilio) Modal State
-  const [callTargetAppt, setCallTargetAppt] = useState<any | null>(null)
+  const [callTargetAppt, setCallTargetAppt] = useState<AnalyticsAppointment | null>(null)
   const [callPhone, setCallPhone] = useState('')
   const [callPurpose, setCallPurpose] = useState('confirm your appointment slot and check if you have any new symptoms')
   const [calling, setCalling] = useState(false)
@@ -88,40 +99,96 @@ export default function DoctorDashboard({
     }
   }
 
-  // Fetch appointments for Doctor Admin
+  // Fetch appointments & chat message count for Doctor Admin
   const loadData = useCallback(async () => {
     const { createClient } = await import('@/lib/supabase/client')
     const supabase = createClient()
 
-    // Fetch appointments assigned to doctor or all hospital appointments
-    const { data } = await supabase
-      .from('appointments')
-      .select(`
-        *,
-        patient:profiles!appointments_patient_id_fkey(full_name, phone)
-      `)
-      .order('created_at', { ascending: false })
+    const [{ data }, { count }] = await Promise.all([
+      supabase
+        .from('appointments')
+        .select(`
+          *,
+          patient:profiles!appointments_patient_id_fkey(full_name, phone)
+        `)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('appointment_messages')
+        .select('id', { count: 'exact', head: true }),
+    ])
 
-    if (data) setAppointments(data)
+    if (data) setAppointments(data as AnalyticsAppointment[])
+    if (typeof count === 'number') setMessageCount(count)
     setLoadingAppts(false)
   }, [])
 
+  const quickSummary = useMemo(() => {
+    const total = appointments.length
+    const pending = appointments.filter((a) => a.status === 'pending').length
+    const approved = appointments.filter(
+      (a) => a.status === 'accepted' || a.status === 'completed'
+    ).length
+    const responded = total - pending
+    const responseRate = total > 0 ? Math.round((responded / total) * 100) : 0
+    return { total, pending, approved, responseRate }
+  }, [appointments])
+
+  const filteredAppointments = useMemo(() => {
+    if (statusFilter === 'all') return appointments
+    return appointments.filter((a) => a.status === statusFilter)
+  }, [appointments, statusFilter])
+
   React.useEffect(() => {
-    loadData()
+    const timer = setTimeout(() => {
+      void loadData()
+    }, 0)
 
     const handleNotification = () => {
-      loadData()
+      void loadData()
     }
     window.addEventListener('hospital-notification', handleNotification)
     return () => {
+      clearTimeout(timer)
       window.removeEventListener('hospital-notification', handleNotification)
     }
   }, [profile.id, loadData])
 
   return (
     <div className="space-y-6">
+      {/* Live Top Summary Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm">
+          <p className="text-[11px] font-semibold text-slate-500 uppercase">Total Requests</p>
+          <p className="text-2xl font-extrabold text-slate-900">{quickSummary.total}</p>
+        </div>
+        <div className="bg-white border border-amber-200 rounded-2xl px-4 py-3 shadow-sm">
+          <p className="text-[11px] font-semibold text-amber-700 uppercase">Pending Action</p>
+          <p className="text-2xl font-extrabold text-amber-700">{quickSummary.pending}</p>
+        </div>
+        <div className="bg-white border border-emerald-200 rounded-2xl px-4 py-3 shadow-sm">
+          <p className="text-[11px] font-semibold text-emerald-700 uppercase">Approved / Done</p>
+          <p className="text-2xl font-extrabold text-emerald-700">{quickSummary.approved}</p>
+        </div>
+        <div className="bg-white border border-indigo-200 rounded-2xl px-4 py-3 shadow-sm">
+          <p className="text-[11px] font-semibold text-indigo-700 uppercase">Response Rate</p>
+          <p className="text-2xl font-extrabold text-indigo-700">{quickSummary.responseRate}%</p>
+        </div>
+      </div>
+
       {/* Doctor Admin Navigation Tabs */}
-      <div className="flex space-x-3 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap gap-3 border-b border-slate-200 pb-3">
+        <button
+          onClick={() => setActiveTab('analytics')}
+          className={`flex items-center space-x-2 px-5 py-2.5 rounded-xl font-bold text-sm transition ${
+            activeTab === 'analytics'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <BarChart3 className="h-4 w-4" />
+          <span>Analytics & Overview</span>
+        </button>
+
         <button
           onClick={() => setActiveTab('appointments')}
           className={`flex items-center space-x-2 px-5 py-2.5 rounded-xl font-bold text-sm transition ${
@@ -132,7 +199,9 @@ export default function DoctorDashboard({
         >
           <Calendar className="h-4 w-4" />
           <span>Appointments & Requests</span>
-          <span className="ml-1 bg-white/20 text-xs px-2 py-0.5 rounded-full">
+          <span className={`ml-1 text-xs px-2 py-0.5 rounded-full ${
+            activeTab === 'appointments' ? 'bg-white/20' : 'bg-slate-100 text-slate-700'
+          }`}>
             {appointments.length}
           </span>
         </button>
@@ -150,23 +219,54 @@ export default function DoctorDashboard({
         </button>
       </div>
 
+      {/* Tab 0: Executive Analytics Dashboard */}
+      {activeTab === 'analytics' && (
+        loadingAppts ? (
+          <div className="py-12 text-center text-slate-500 text-sm">Loading doctor analytics...</div>
+        ) : (
+          <DoctorAnalytics
+            appointments={appointments}
+            doctorId={profile.id}
+            messageCount={messageCount}
+            onGoToRequests={() => setActiveTab('appointments')}
+          />
+        )
+      )}
+
       {/* Tab 1: Appointments Management */}
       {activeTab === 'appointments' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-slate-900">Hospital Patient Consultations</h2>
               <p className="text-xs text-slate-500">
                 Accept booking requests to automatically trigger WebRTC video consultation room access
               </p>
             </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {['all', 'pending', 'accepted', 'completed', 'rejected'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition ${
+                    statusFilter === st
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
           </div>
 
           {loadingAppts ? (
             <div className="py-12 text-center text-slate-500 text-sm">Loading appointment requests...</div>
-          ) : appointments.length > 0 ? (
+          ) : filteredAppointments.length > 0 ? (
             <div className="grid grid-cols-1 gap-4">
-              {appointments.map((appt) => {
+              {filteredAppointments.map((appt) => {
                 const startDate = new Date(appt.scheduled_start)
                 const isAccepted = appt.status === 'accepted'
 
@@ -373,7 +473,15 @@ export default function DoctorDashboard({
               <select
                 name="category"
                 value={cmsCategory}
-                onChange={(e: any) => setCmsCategory(e.target.value)}
+                onChange={(e) =>
+                  setCmsCategory(
+                    e.target.value as
+                      | 'announcement'
+                      | 'service'
+                      | 'facility'
+                      | 'contact_emergency'
+                  )
+                }
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-slate-800 text-sm"
               >
                 <option value="announcement">Hospital Announcement</option>

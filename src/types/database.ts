@@ -285,6 +285,54 @@ export type Database = {
           },
         ]
       }
+      user_files: {
+        Row: {
+          category: string
+          created_at: string
+          file_name: string
+          file_size: number
+          id: string
+          mime_type: string | null
+          notes: string | null
+          owner_id: string
+          owner_role: string
+          storage_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          created_at?: string
+          file_name: string
+          file_size?: number
+          id?: string
+          mime_type?: string | null
+          notes?: string | null
+          owner_id: string
+          owner_role: string
+          storage_path: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          file_name?: string
+          file_size?: number
+          id?: string
+          mime_type?: string | null
+          notes?: string | null
+          owner_id?: string
+          owner_role?: string
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_files_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
