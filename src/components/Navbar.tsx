@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { Activity, User, Stethoscope, LogOut } from 'lucide-react'
-import OneSignalClientBell from './OneSignalClientBell'
+import NotificationBell from './NotificationBell'
 import HospitalChatbot from './HospitalChatbot'
 
 export default async function Navbar() {
@@ -47,10 +47,7 @@ export default async function Navbar() {
           </nav>
 
           <div className="flex items-center space-x-4">
-            <OneSignalClientBell
-              userId={claims?.sub ?? null}
-              role={(userProfile?.role as 'doctor' | 'user' | undefined) ?? null}
-            />
+            <NotificationBell userId={claims?.sub ?? null} />
             {claims ? (
               <div className="flex items-center space-x-3">
                 <Link

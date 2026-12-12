@@ -120,7 +120,7 @@ export default function HospitalChatbot({
   const quickPrompts = isDoctor ? DOCTOR_PROMPTS : PATIENT_PROMPTS
 
   return (
-    <div className="fixed bottom-24 right-5 z-50 flex flex-col items-end">
+    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
       {isOpen && (
         <div className="mb-3 w-[calc(100vw-2.5rem)] sm:w-96 h-[520px] bg-white rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
           {/* Header themed by role perspective */}

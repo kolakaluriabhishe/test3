@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { sendOneSignalNotification, sendRealtimeAlert } from '@/lib/onesignal'
+import { dispatchHospitalNotification } from '@/lib/notifications'
 
 export async function createBooking(formData: FormData) {
   const supabase = await createClient()
@@ -67,28 +67,14 @@ export async function createBooking(formData: FormData) {
     minute: '2-digit',
   })
 
-  const notifTitle = 'New Appointment Booking'
-  const notifMessage = `${patientName} requested a consultation for ${formattedTime}.`
-
-  await Promise.allSettled([
-    sendOneSignalNotification({
-      targetUserId: doctorId,
-      title: notifTitle,
-      message: notifMessage,
-      url: '/dashboard',
-      data: {
-        appointmentId: createdAppt?.id || '',
-        type: 'booking',
-      },
-    }),
-    sendRealtimeAlert({
-      targetUserId: doctorId,
-      title: notifTitle,
-      message: notifMessage,
-      url: '/dashboard',
-      type: 'booking',
-    }),
-  ])
+  await dispatchHospitalNotification({
+    targetUserId: doctorId,
+    id: `appt-${createdAppt?.id || Date.now()}-pending`,
+    title: 'New Appointment Booking',
+    message: `${patientName} requested a consultation for ${formattedTime}.`,
+    url: '/dashboard',
+    type: 'booking',
+  })
 
   revalidatePath('/dashboard')
   redirect('/dashboard?success=Appointment request submitted successfully')
@@ -161,26 +147,14 @@ export async function updateAppointmentStatus(formData: FormData) {
       alertType = 'completed'
     }
 
-    await Promise.allSettled([
-      sendOneSignalNotification({
-        targetUserId: updatedAppt.patient_id,
-        title: notifTitle,
-        message: notifMessage,
-        url: notifUrl,
-        data: {
-          appointmentId: updatedAppt.id,
-          roomId: updatedAppt.room_id,
-          type: alertType,
-        },
-      }),
-      sendRealtimeAlert({
-        targetUserId: updatedAppt.patient_id,
-        title: notifTitle,
-        message: notifMessage,
-        url: notifUrl,
-        type: alertType,
-      }),
-    ])
+    await dispatchHospitalNotification({
+      targetUserId: updatedAppt.patient_id,
+      id: `appt-${updatedAppt.id}-${newStatus}`,
+      title: notifTitle,
+      message: notifMessage,
+      url: notifUrl,
+      type: alertType,
+    })
   }
 
   revalidatePath('/dashboard')
@@ -214,30 +188,14 @@ export async function toggleRoomUnlock(appointmentId: string, currentUnlockedSta
       if (doctorProfile?.full_name) doctorName = doctorProfile.full_name
     }
 
-    const notifTitle = 'Video Consultation Room Unlocked'
-    const notifMessage = `${doctorName} opened your WebRTC video room. Tap to join now!`
-    const notifUrl = `/room/${updatedAppt.room_id}`
-
-    await Promise.allSettled([
-      sendOneSignalNotification({
-        targetUserId: updatedAppt.patient_id,
-        title: notifTitle,
-        message: notifMessage,
-        url: notifUrl,
-        data: {
-          appointmentId: updatedAppt.id,
-          roomId: updatedAppt.room_id,
-          type: 'room_unlocked',
-        },
-      }),
-      sendRealtimeAlert({
-        targetUserId: updatedAppt.patient_id,
-        title: notifTitle,
-        message: notifMessage,
-        url: notifUrl,
-        type: 'room_unlocked',
-      }),
-    ])
+    await dispatchHospitalNotification({
+      targetUserId: updatedAppt.patient_id,
+      id: `appt-${updatedAppt.id}-unlocked`,
+      title: 'Video Consultation Room Unlocked',
+      message: `${doctorName} opened your WebRTC video room. Tap to join now!`,
+      url: `/room/${updatedAppt.room_id}`,
+      type: 'room_unlocked',
+    })
   }
 
   revalidatePath('/dashboard')
