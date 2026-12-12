@@ -1,6 +1,18 @@
 import './globals.css'
-import Script from 'next/script'
 import Navbar from '@/components/Navbar'
+
+const oneSignalInitScript = `
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "d505177d-ceb3-4a7d-9147-0a30ea3456af",
+      safari_web_id: "web.onesignal.auto.27841aa0-90c9-472e-b116-e68b5f82c9c6",
+      notifyButton: {
+        enable: true,
+      },
+    });
+  });
+`
 
 export default function RootLayout({
   children,
@@ -9,6 +21,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <script
+          src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"
+          defer
+        />
+        <script
+          dangerouslySetInnerHTML={{ __html: oneSignalInitScript }}
+        />
+      </head>
       <body className="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
         <Navbar />
         <main className="flex-1">{children}</main>
@@ -20,24 +41,6 @@ export default function RootLayout({
             </p>
           </div>
         </footer>
-        <Script
-          src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"
-          strategy="afterInteractive"
-        />
-        <Script id="onesignal-init" strategy="afterInteractive">
-          {`
-            window.OneSignalDeferred = window.OneSignalDeferred || [];
-            OneSignalDeferred.push(async function(OneSignal) {
-              await OneSignal.init({
-                appId: "d505177d-ceb3-4a7d-9147-0a30ea3456af",
-                safari_web_id: "web.onesignal.auto.27841aa0-90c9-472e-b116-e68b5f82c9c6",
-                notifyButton: {
-                  enable: true,
-                },
-              });
-            });
-          `}
-        </Script>
       </body>
     </html>
   )

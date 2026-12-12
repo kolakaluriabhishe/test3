@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { updateAppointmentStatus, toggleRoomUnlock, createAnnouncement } from './actions'
 import {
@@ -46,26 +46,34 @@ export default function DoctorDashboard({
   const [cmsCategory, setCmsCategory] = useState<'announcement' | 'service' | 'facility' | 'contact_emergency'>('announcement')
 
   // Fetch appointments for Doctor Admin
+  const loadData = useCallback(async () => {
+    const { createClient } = await import('@/lib/supabase/client')
+    const supabase = createClient()
+
+    // Fetch appointments assigned to doctor or all hospital appointments
+    const { data } = await supabase
+      .from('appointments')
+      .select(`
+        *,
+        patient:profiles!appointments_patient_id_fkey(full_name, phone)
+      `)
+      .order('created_at', { ascending: false })
+
+    if (data) setAppointments(data)
+    setLoadingAppts(false)
+  }, [])
+
   React.useEffect(() => {
-    async function loadData() {
-      const { createClient } = await import('@/lib/supabase/client')
-      const supabase = createClient()
-
-      // Fetch appointments assigned to doctor or all hospital appointments
-      const { data } = await supabase
-        .from('appointments')
-        .select(`
-          *,
-          patient:profiles!appointments_patient_id_fkey(full_name, phone)
-        `)
-        .order('created_at', { ascending: false })
-
-      if (data) setAppointments(data)
-      setLoadingAppts(false)
-    }
-
     loadData()
-  }, [profile.id])
+
+    const handleNotification = () => {
+      loadData()
+    }
+    window.addEventListener('hospital-notification', handleNotification)
+    return () => {
+      window.removeEventListener('hospital-notification', handleNotification)
+    }
+  }, [profile.id, loadData])
 
   return (
     <div className="space-y-6">
@@ -146,7 +154,10 @@ export default function DoctorDashboard({
                         {/* Room Manual Unlock Toggle */}
                         <button
                           type="button"
-                          onClick={() => toggleRoomUnlock(appt.id, appt.is_room_unlocked)}
+                          onClick={async () => {
+                            await toggleRoomUnlock(appt.id, appt.is_room_unlocked)
+                            await loadData()
+                          }}
                           className={`flex items-center space-x-1 px-3 py-1 rounded-lg text-xs font-semibold border transition ${
                             appt.is_room_unlocked
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
@@ -344,6 +355,7 @@ export default function DoctorDashboard({
                 formData.append('doctorNotes', notes)
                 formData.append('prescription', prescription)
                 await updateAppointmentStatus(formData)
+                await loadData()
                 setSelectedAppt(null)
               }}
               className="space-y-4"

@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { Activity, User, Stethoscope, Calendar, LogOut, Shield } from 'lucide-react'
+import { Activity, User, Stethoscope, LogOut } from 'lucide-react'
+import OneSignalClientBell from './OneSignalClientBell'
+import HospitalChatbot from './HospitalChatbot'
 
 export default async function Navbar() {
   const supabase = await createClient()
@@ -18,6 +20,7 @@ export default async function Navbar() {
   }
 
   return (
+    <>
     <header className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white/95 backdrop-blur shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16 items-center">
@@ -44,6 +47,10 @@ export default async function Navbar() {
           </nav>
 
           <div className="flex items-center space-x-4">
+            <OneSignalClientBell
+              userId={claims?.sub ?? null}
+              role={(userProfile?.role as 'doctor' | 'user' | undefined) ?? null}
+            />
             {claims ? (
               <div className="flex items-center space-x-3">
                 <Link
@@ -96,5 +103,11 @@ export default async function Navbar() {
         </div>
       </div>
     </header>
+    <HospitalChatbot
+      role={(userProfile?.role as 'doctor' | 'user' | undefined) ?? null}
+      fullName={userProfile?.full_name ?? null}
+      isAuthenticated={Boolean(claims?.sub)}
+    />
+    </>
   )
 }

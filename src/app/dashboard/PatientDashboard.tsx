@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { createBooking } from './actions'
 import { Calendar, Clock, Video, User, CheckCircle2, XCircle, AlertCircle, Plus, Stethoscope } from 'lucide-react'
@@ -22,41 +22,47 @@ export default function PatientDashboard({
   const [submitting, setSubmitting] = useState(false)
 
   // Fetch Patient Appointments and List of Doctors
-  React.useEffect(() => {
-    async function loadData() {
-      const { createClient } = await import('@/lib/supabase/client')
-      const supabase = createClient()
+  const loadData = useCallback(async () => {
+    const { createClient } = await import('@/lib/supabase/client')
+    const supabase = createClient()
 
-      // Fetch appointments where current user is patient
-      const { data: apptData } = await supabase
-        .from('appointments')
-        .select(`
-          *,
-          doctor:profiles!appointments_doctor_id_fkey(full_name, specialization, department)
-        `)
-        .eq('patient_id', profile.id)
-        .order('scheduled_start', { ascending: false })
+    // Fetch appointments where current user is patient
+    const { data: apptData } = await supabase
+      .from('appointments')
+      .select(`
+        *,
+        doctor:profiles!appointments_doctor_id_fkey(full_name, specialization, department)
+      `)
+      .eq('patient_id', profile.id)
+      .order('scheduled_start', { ascending: false })
 
-      if (apptData) setAppointments(apptData)
+    if (apptData) setAppointments(apptData)
 
-      // Fetch doctors list for booking form
-      const { data: docData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('role', 'doctor')
+    // Fetch doctors list for booking form
+    const { data: docData } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('role', 'doctor')
 
-      if (docData) {
-        setDoctors(docData)
-        if (!selectedDoctorId && docData.length > 0) {
-          setSelectedDoctorId(docData[0].id)
-        }
-      }
-
-      setLoading(false)
+    if (docData) {
+      setDoctors(docData)
+      setSelectedDoctorId((prev) => prev || (docData.length > 0 ? docData[0].id : ''))
     }
 
+    setLoading(false)
+  }, [profile.id])
+
+  React.useEffect(() => {
     loadData()
-  }, [profile.id, preselectedDoctorId])
+
+    const handleNotification = () => {
+      loadData()
+    }
+    window.addEventListener('hospital-notification', handleNotification)
+    return () => {
+      window.removeEventListener('hospital-notification', handleNotification)
+    }
+  }, [profile.id, preselectedDoctorId, loadData])
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
