@@ -3,7 +3,7 @@
 import React, { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { createBooking } from './actions'
-import { Calendar, Clock, Video, User, CheckCircle2, XCircle, AlertCircle, Plus, Stethoscope } from 'lucide-react'
+import { Calendar, Clock, Video, User, CheckCircle2, XCircle, AlertCircle, Plus, Stethoscope, MessageSquare } from 'lucide-react'
 
 export default function PatientDashboard({
   profile,
@@ -233,20 +233,32 @@ export default function PatientDashboard({
                     </div>
                   )}
 
-                  {/* WebRTC Video Room Action */}
-                  <div className="flex items-center justify-between pt-2">
+                  {/* Appointment Chat & WebRTC Video Room Actions */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+                    <Link
+                      href={`/chat/${appt.id}`}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-3 rounded-xl flex items-center justify-center space-x-2 shadow-sm transition text-sm shrink-0"
+                    >
+                      <MessageSquare className="h-4 w-4" />
+                      <span>
+                        {appt.status === 'pending' || appt.status === 'accepted'
+                          ? 'Chat with Doctor'
+                          : 'View Chat History'}
+                      </span>
+                    </Link>
+
                     {canJoinRoom ? (
                       <Link
                         href={`/room/${appt.room_id}`}
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl flex items-center justify-center space-x-2 shadow transition text-sm"
+                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center space-x-2 shadow transition text-sm"
                       >
                         <Video className="h-5 w-5 text-emerald-300 animate-pulse" />
                         <span>Enter WebRTC Video Call Room</span>
                       </Link>
                     ) : (
-                      <div className="w-full text-center py-2.5 bg-slate-100 text-slate-500 text-xs rounded-xl font-medium flex items-center justify-center space-x-2">
-                        <AlertCircle className="h-4 w-4 text-amber-500" />
-                        <span>Video Room unlocks once doctor ACCEPTS this request</span>
+                      <div className="flex-1 text-center py-3 px-3 bg-slate-100 text-slate-500 text-xs rounded-xl font-medium flex items-center justify-center space-x-2">
+                        <AlertCircle className="h-4 w-4 text-amber-500 shrink-0" />
+                        <span>Video Room unlocks once doctor ACCEPTS</span>
                       </div>
                     )}
                   </div>

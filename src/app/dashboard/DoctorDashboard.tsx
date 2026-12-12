@@ -17,7 +17,10 @@ import {
   Bell,
   Check,
   Building2,
-  FileText
+  FileText,
+  PhoneCall,
+  Loader2,
+  MessageSquare
 } from 'lucide-react'
 
 export default function DoctorDashboard({
@@ -44,6 +47,46 @@ export default function DoctorDashboard({
   const [cmsTitle, setCmsTitle] = useState('')
   const [cmsContent, setCmsContent] = useState('')
   const [cmsCategory, setCmsCategory] = useState<'announcement' | 'service' | 'facility' | 'contact_emergency'>('announcement')
+
+  // AI Voice Call (Twilio) Modal State
+  const [callTargetAppt, setCallTargetAppt] = useState<any | null>(null)
+  const [callPhone, setCallPhone] = useState('')
+  const [callPurpose, setCallPurpose] = useState('confirm your appointment slot and check if you have any new symptoms')
+  const [calling, setCalling] = useState(false)
+  const [callFeedback, setCallFeedback] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const handleLaunchAiCall = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!callTargetAppt || calling) return
+    setCalling(true)
+    setCallFeedback(null)
+
+    try {
+      const res = await fetch('/api/voice/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          appointmentId: callTargetAppt.id,
+          toPhone: callPhone,
+          purpose: callPurpose,
+        }),
+      })
+
+      const data = await res.json()
+      if (!res.ok) {
+        setCallFeedback({ ok: false, text: data?.error || 'Failed to place AI call.' })
+      } else {
+        setCallFeedback({
+          ok: true,
+          text: `AI call initiated to ${data.to} (SID: ${data.callSid}). Live call status updates will appear in your notifications.`,
+        })
+      }
+    } catch {
+      setCallFeedback({ ok: false, text: 'Network error contacting Twilio call API.' })
+    } finally {
+      setCalling(false)
+    }
+  }
 
   // Fetch appointments for Doctor Admin
   const loadData = useCallback(async () => {
@@ -240,6 +283,34 @@ export default function DoctorDashboard({
                             Mark Completed & Add Notes
                           </button>
                         )}
+
+                        <Link
+                          href={`/chat/${appt.id}`}
+                          className="bg-teal-600 hover:bg-teal-700 text-white font-semibold px-4 py-2 rounded-xl text-xs shadow-sm flex items-center space-x-1.5 transition"
+                          title="Open private chat with this patient"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" />
+                          <span>Open Chat</span>
+                        </Link>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCallTargetAppt(appt)
+                            setCallPhone(appt.patient?.phone || '')
+                            setCallPurpose(
+                              appt.status === 'pending'
+                                ? 'confirm your requested appointment slot and gather any pre-visit symptom updates'
+                                : 'remind you about your upcoming consultation and check how you are feeling'
+                            )
+                            setCallFeedback(null)
+                          }}
+                          className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-xl text-xs shadow-sm flex items-center space-x-1.5 transition"
+                          title="Have AI automatically call this patient via Twilio"
+                        >
+                          <PhoneCall className="h-3.5 w-3.5" />
+                          <span>Call AI</span>
+                        </button>
                       </div>
 
                       {/* Video Room Button */}
@@ -399,6 +470,96 @@ export default function DoctorDashboard({
                   className="w-1/2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-xs shadow transition"
                 >
                   Confirm & Update
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* AI Voice Call (Twilio) Modal */}
+      {callTargetAppt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center space-x-2.5">
+              <div className="p-2.5 bg-indigo-100 text-indigo-700 rounded-xl">
+                <PhoneCall className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  AI Outbound Voice Call
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Calling <strong>{callTargetAppt.patient?.full_name || 'Patient'}</strong> via Twilio
+                </p>
+              </div>
+            </div>
+
+            {callFeedback && (
+              <div
+                className={`p-3 rounded-xl text-xs font-medium border ${
+                  callFeedback.ok
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-red-50 border-red-200 text-red-700'
+                }`}
+              >
+                {callFeedback.text}
+              </div>
+            )}
+
+            <form onSubmit={handleLaunchAiCall} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Patient Phone Number (E.164) *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={callPhone}
+                  onChange={(e) => setCallPhone(e.target.value)}
+                  placeholder="+15551234567 or +919876543210"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  AI Call Objective / Script Prompt *
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={callPurpose}
+                  onChange={(e) => setCallPurpose(e.target.value)}
+                  placeholder="What should the AI coordinator discuss with the patient?"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div className="flex space-x-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCallTargetAppt(null)}
+                  className="w-1/2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-xs transition"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={calling}
+                  className="w-1/2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-xs shadow transition flex items-center justify-center space-x-1.5 disabled:opacity-50"
+                >
+                  {calling ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Dialing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <PhoneCall className="h-3.5 w-3.5" />
+                      <span>Start AI Call</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>

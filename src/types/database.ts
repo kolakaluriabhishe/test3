@@ -12,6 +12,52 @@ export type Database = {
   }
   public: {
     Tables: {
+      appointment_messages: {
+        Row: {
+          appointment_id: string
+          content: string
+          created_at: string
+          id: string
+          sender_id: string
+          sender_name: string
+          sender_role: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          content: string
+          created_at?: string
+          id?: string
+          sender_id: string
+          sender_name: string
+          sender_role: string
+        }
+        Update: {
+          appointment_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          sender_id?: string
+          sender_name?: string
+          sender_role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_messages_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointments: {
         Row: {
           created_at: string
@@ -24,7 +70,7 @@ export type Database = {
           room_id: string
           scheduled_end: string
           scheduled_start: string
-          status: 'pending' | 'accepted' | 'rejected' | 'completed' | 'cancelled'
+          status: string
           symptoms_description: string
           updated_at: string
         }
@@ -40,7 +86,7 @@ export type Database = {
           room_id: string
           scheduled_end: string
           scheduled_start: string
-          status?: 'pending' | 'accepted' | 'rejected' | 'completed' | 'cancelled'
+          status?: string
           symptoms_description: string
           updated_at?: string
         }
@@ -53,9 +99,9 @@ export type Database = {
           patient_id?: string
           prescription?: string | null
           room_id?: string
-          scheduled_end?: string
-          scheduled_start?: string
-          status?: 'pending' | 'accepted' | 'rejected' | 'completed' | 'cancelled'
+          scheduled_end: string
+          scheduled_start: string
+          status?: string
           symptoms_description?: string
           updated_at?: string
         }
@@ -118,7 +164,7 @@ export type Database = {
       hospital_info: {
         Row: {
           author_id: string | null
-          category: 'announcement' | 'service' | 'facility' | 'contact_emergency'
+          category: string
           content: string
           created_at: string
           id: string
@@ -129,7 +175,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           author_id?: string | null
-          category: 'announcement' | 'service' | 'facility' | 'contact_emergency'
+          category: string
           content: string
           created_at?: string
           id?: string
@@ -139,7 +185,7 @@ export type Database = {
         }
         Update: {
           author_id?: string | null
-          category?: 'announcement' | 'service' | 'facility' | 'contact_emergency'
+          category?: string
           content?: string
           created_at?: string
           id?: string
@@ -168,7 +214,7 @@ export type Database = {
           id: string
           license_number: string | null
           phone: string | null
-          role: 'doctor' | 'user'
+          role: string
           specialization: string | null
           updated_at: string
         }
@@ -183,7 +229,7 @@ export type Database = {
           id: string
           license_number?: string | null
           phone?: string | null
-          role: 'doctor' | 'user'
+          role: string
           specialization?: string | null
           updated_at?: string
         }
@@ -197,11 +243,47 @@ export type Database = {
           id?: string
           license_number?: string | null
           phone?: string | null
-          role?: 'doctor' | 'user'
+          role?: string
           specialization?: string | null
           updated_at?: string
         }
         Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -218,3 +300,36 @@ export type Database = {
     }
   }
 }
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
